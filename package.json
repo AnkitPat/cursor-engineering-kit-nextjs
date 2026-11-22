@@ -1,0 +1,25 @@
+{
+  "name": "cursor-engineering-kit",
+  "version": "1.0.0",
+  "description": "Native Cursor Agent Harness toolkit: glob-scoped rules, lazy-loaded skills, deterministic hooks, and isolated review subagents.",
+  "type": "module",
+  "bin": {
+    "cursor-engineering-kit": "./bin/install.mjs"
+  },
+  "files": [
+    "bin",
+    "profiles"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "keywords": [
+    "cursor",
+    "agent",
+    "harness",
+    "rules",
+    "hooks",
+    "skills"
+  ],
+  "license": "MIT"
+}

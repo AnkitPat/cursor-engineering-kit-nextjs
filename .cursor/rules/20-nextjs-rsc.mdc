@@ -1,0 +1,31 @@
+---
+description: Next.js App Router — Server Components by default, explicit client boundaries
+globs: src/app/**/*.{ts,tsx}
+alwaysApply: false
+---
+
+# Next.js App Router / RSC
+
+Apply when editing `src/app/**/*.{ts,tsx}`.
+
+- Default to Server Components. Add `"use client"` only for event handlers, browser APIs, or client-only libraries.
+- Keep client leaves small. Fetch, auth, secrets, and `fs` stay on the server (Server Components, Server Actions, Route Handlers).
+- Do not import server-only modules (`server-only`, DB clients, env secrets) into a client file.
+- Prefer `next/link`, `next/image`, and `next/font`. Do not ship a custom `<img>` or layout shift for LCP images.
+
+```tsx
+// ❌ BAD — whole page is a client island, fetches in useEffect
+'use client';
+export default function Page() {
+  const [user, setUser] = useState(null);
+  useEffect(() => { fetch('/api/me').then(r => r.json()).then(setUser); }, []);
+  return <Profile user={user} />;
+}
+
+// ✅ GOOD — server page, client only where interactivity lives
+import { ProfileForm } from '../../components/ProfileForm';
+export default async function Page() {
+  const user = await getUser();
+  return <ProfileForm user={user} />;
+}
+```

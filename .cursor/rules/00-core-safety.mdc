@@ -1,0 +1,34 @@
+---
+description: Core safety rails — no secrets, no git writes, no destructive shell, no test spam
+globs: ""
+alwaysApply: true
+---
+
+# Core safety
+
+These constraints apply to every turn. Hooks enforce the same shell and secret rules; do not try to bypass them.
+
+## Secrets and private files
+
+- Never read, write, print, or commit `.env`, `.env.*` (except `.env.example`), `*.pem`, `*.key`, or paths under `secrets/`.
+- Never invent or paste API keys, tokens, or passwords. Use `${env:NAME}` in config templates.
+
+## Shell
+
+- Do not run `git commit`, `git push`, or `git reset`.
+- Do not run `rm -rf` or `rm -fr`.
+- Prefer read-only git (`git status`, `git diff`, `git log`) only when the user asked and hooks allow it.
+
+## Tests and types
+
+- Do not create unit or e2e test files unless the user explicitly asks for tests.
+- Do not add `@ts-ignore`, `@ts-expect-error`, or `any` to silence errors.
+
+```ts
+// ❌ BAD
+fetch(process.env.SECRET_KEY as any);
+
+// ✅ GOOD
+const apiUrl: string = process.env.API_URL ?? '';
+if (!apiUrl) throw new Error('API_URL is not set');
+```

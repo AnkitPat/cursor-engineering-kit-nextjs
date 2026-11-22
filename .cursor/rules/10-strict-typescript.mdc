@@ -1,0 +1,40 @@
+---
+description: Strict TypeScript in src — explicit interfaces, typed returns, no any
+globs: src/**/*.{ts,tsx}
+alwaysApply: false
+---
+
+# Strict TypeScript
+
+Apply when editing `src/**/*.ts` or `src/**/*.tsx`.
+
+- Export named `interface` or `type` aliases for public shapes. Do not use `any`.
+- Annotate exported function return types. Narrow `unknown` at boundaries (JSON, `catch`).
+- Prefer `readonly` on props and data that the callee must not mutate.
+- Do not use `@ts-ignore` or `@ts-expect-error` to hide errors; fix the type.
+
+```ts
+// ❌ BAD
+export function loadUser(data: any) {
+  return data.user;
+}
+
+// ✅ GOOD
+export interface User {
+  id: string;
+  email: string;
+}
+
+export function loadUser(data: unknown): User {
+  if (!data || typeof data !== 'object' || !('user' in data)) {
+    throw new Error('Invalid user payload');
+  }
+  const user = (data as { user: unknown }).user;
+  if (!user || typeof user !== 'object') throw new Error('Invalid user');
+  const { id, email } = user as Record<string, unknown>;
+  if (typeof id !== 'string' || typeof email !== 'string') {
+    throw new Error('Invalid user fields');
+  }
+  return { id, email };
+}
+```

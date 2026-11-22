@@ -1,0 +1,35 @@
+---
+description: Modular React UI — named exports, small components, Tailwind composition
+globs: src/components/**/*.tsx
+alwaysApply: false
+---
+
+# Modular UI
+
+Apply when editing `src/components/**/*.tsx`.
+
+- Use **named exports**. One primary component per file; keep files focused and short.
+- Compose with Tailwind utility classes. Extract a wrapper only when the same cluster repeats.
+- Client components (`"use client"`) stay at the interactive leaf. Do not mark a whole folder client to share a hook.
+- Props are explicit interfaces. Do not pass leftover `...rest` objects of unknown shape.
+
+```tsx
+// ❌ BAD
+export default function Everything(props: any) {
+  return <div className="page">{props.children}</div>;
+}
+
+// ✅ GOOD
+export interface StatusBannerProps {
+  readonly tone: 'info' | 'warn' | 'error';
+  readonly children: React.ReactNode;
+}
+
+export function StatusBanner({ tone, children }: StatusBannerProps) {
+  return (
+    <p className="rounded-md px-3 py-2 text-sm" data-tone={tone}>
+      {children}
+    </p>
+  );
+}
+```
