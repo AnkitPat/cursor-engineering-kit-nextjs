@@ -30,7 +30,7 @@ Globs beat a single always-on `AGENTS.md` because a Tailwind component edit shou
 `bin/install.mjs` copies files from `profiles/<layer>/` into `--target`.
 
 - `base` — safety, TypeScript, task-slicer, bug-root-cause, commands, code-reviewer, security-reviewer, hooks, ignore, MCP example
-- `nextjs-app-router` (default) — copies `base`, then overlays RSC + UI rules, `perf-cwv-audit`, and `bundle-auditor`
+- `nextjs-app-router` (default) — copies `base`, then overlays RSC + UI rules, Next.js skills (`rsc-boundary`, `server-actions`, `data-caching`, `route-handlers`, `metadata-seo`, `streaming-ux`, `forms-rhf`, `perf-cwv-audit`, and explicit `app-migration`), and `bundle-auditor`
 
 Same relative path in the overlay replaces the base file. Existing target files are skipped unless `--force`. `--dry-run` prints `COPY` / `SKIP` / `OVERWRITE` and writes nothing.
 
@@ -61,7 +61,7 @@ If hooks do not run: trust the workspace, confirm `"version": 1` in `.cursor/hoo
 
 ## Skills vs commands vs agents
 
-- **Skill** — a procedure the model should adapt (slice a feature, hunt a bug, audit CWV). Keep `SKILL.md` short; link extra files only one level deep if you add them later.
+- **Skill** — a procedure the model should adapt (slice a feature, hunt a bug, audit CWV, wire RHF). Use `paths` to scope Next skills to `src/app` / `src/components`. Set `disable-model-invocation: true` for risky one-offs (`app-migration`). Keep `SKILL.md` short; link sibling skills by name instead of duplicating checklists.
 - **Command** — a fixed prompt you invoke with `/`. `/plan` must stop for approval. `/type-fix` must not use `any` or `@ts-ignore`.
 - **Agent** — a named subagent with a tighter tool surface. Reviewers here are `readonly: true` so an audit cannot “fix” the tree while reporting.
 

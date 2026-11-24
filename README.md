@@ -11,7 +11,7 @@ Install it into any project with a zero-dependency Node CLI. No API keys, no ext
   Rules  (glob-scoped .mdc — only matching files enter context)
     |
     v
-  Skill  (lazy SKILL.md — task-slicer, bug-root-cause, perf-cwv-audit)
+  Skill  (lazy SKILL.md — Next: rsc-boundary, server-actions, forms-rhf, …)
     |
     v
   Hooks  (hooks.json — deny git write / rm -rf / .env before the tool runs)
@@ -84,7 +84,21 @@ Use these if you have more than ten minutes, or as backup if a step above is noi
 | Profile | Installs |
 | --- | --- |
 | `base` | Core safety + strict TypeScript rules, task-slicer + bug-root-cause skills, `/plan` `/review` `/type-fix`, code-reviewer + security-reviewer, both hooks, `.cursorignore`, `mcp.json.example` |
-| `nextjs-app-router` | Everything in `base`, plus RSC + modular UI rules, `perf-cwv-audit` skill, `bundle-auditor` agent |
+| `nextjs-app-router` | Everything in `base`, plus RSC + modular UI rules, **Next skills** (below), `bundle-auditor` agent |
+
+### Next.js skills (`nextjs-app-router` only)
+
+| Skill | Invoke | Use when |
+| --- | --- | --- |
+| `rsc-boundary` | auto | Splitting server vs client, fixing server-only import errors |
+| `server-actions` | auto | Mutations, revalidation, action auth |
+| `data-caching` | auto | RSC fetch, tags, waterfalls |
+| `route-handlers` | auto | `app/api`, webhooks, REST |
+| `metadata-seo` | auto | `generateMetadata`, OG, canonicals |
+| `streaming-ux` | auto | `loading.tsx`, Suspense, error UI |
+| `forms-rhf` | auto | react-hook-form + Server Action **or** API route |
+| `perf-cwv-audit` | auto | LCP, CLS, bundle, client leaks |
+| `app-migration` | explicit (`/app-migration`) | Pages → App Router migration plans only |
 
 This repository dogfoods the **combined** profile in `.cursor/`.
 
