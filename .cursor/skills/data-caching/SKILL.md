@@ -18,11 +18,13 @@ Load on the server first. Cache deliberately.
 
 ## fetch options
 
-- Default: respect Next.js caching for static-ish data.
-- `cache: 'no-store'` for per-request or highly dynamic data.
-- `next: { tags: ['entity:id'] }` when you will `revalidateTag` from Server Actions.
+- Grep the repo for `revalidate`, `cache:`, `no-store`, and `revalidateTag` before assuming tags exist.
+- Default: respect Next.js caching for static-ish data when the team uses it.
+- `cache: 'no-store'` / `no-cache` for per-request or highly dynamic data (common in API-heavy apps).
+- Numeric `next: { revalidate: N }` and Apollo/query helper options are valid — document the number’s intent.
+- `next: { tags: [...] }` + `revalidateTag` only when the codebase already uses tags.
 
-Use `unstable_cache` (or your repo’s pattern) to wrap expensive non-fetch IO with explicit keys and tags.
+Use `unstable_cache` only when already present in the repo’s style.
 
 ## Anti-patterns
 

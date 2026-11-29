@@ -1,6 +1,6 @@
 # Optional integrations
 
-The kit is complete without extra products. Skip this page in the 10-minute team walkthrough unless someone asks “how do we plug in GitHub / Sanity / a spec kit?”
+The kit is complete without extra products. Skip this page in the team walkthrough unless someone asks how to plug in GitHub, Sanity, or a spec kit. For adoption steps, see [adopting.md](adopting.md).
 
 These notes cover plugging in **spec-driven planning** and **CMS/MCP tools** without putting secrets in the repo.
 

@@ -8,7 +8,11 @@ paths:
 
 # Forms (react-hook-form)
 
-Styling: **Tailwind only** (no shadcn requirement). Keep the form in a client leaf.
+Use when **`react-hook-form` is already a dependency** or the user asks for RHF. If the app posts via `fetch` + services only, use **client-mutations** instead.
+
+Styling: **Tailwind** plus existing global/theme CSS in the repo. Keep the form in a client leaf.
+
+Zod resolvers are **optional** — many codebases use rule objects in `constants.ts` or manual validation; match the repo.
 
 ## Choose a submit path
 

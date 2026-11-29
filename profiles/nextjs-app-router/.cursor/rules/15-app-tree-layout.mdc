@@ -1,0 +1,21 @@
+---
+description: App Router tree — route groups, colocated page modules, containers (not legacy pages/)
+globs: src/app/**/*
+alwaysApply: false
+---
+
+# App tree layout
+
+Apply under `src/app/**`. Folders named `pages/` here are **colocated route UI**, not the Pages Router.
+
+- Route entries stay thin: `page.tsx` / `layout.tsx` compose loaders + colocated modules.
+- Heavy UI may live in `src/app/**/pages/**`, `component/`, `components/`, or `containers/` under the route — keep server/client split clear.
+- Shared chrome belongs in layouts; one-off sections stay colocated with the route.
+- Edge routing may use `middleware.ts` **or** `proxy.ts` (framework version / team convention) — do not duplicate logic in both.
+
+```tsx
+// ❌ BAD — 400-line page.tsx with fetch + UI + maps
+// ✅ GOOD — page.tsx awaits data, imports ColocatedPage from ./pages/ColocatedPage
+```
+
+When logic is reused across routes, move helpers to `src/lib/` or `src/services/`, not copy-paste across `pages/` folders.

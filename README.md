@@ -1,108 +1,162 @@
 # cursor-engineering-kit
 
-A native Cursor Agent Harness: **glob-scoped rules** keep prompts small, **lazy skills** load only when a task matches, and **hooks.json scripts** block dangerous shell and secret access in process — not by hoping the model remembers a rule.
+**Version-controlled agent behavior for your codebase** — not a prompt in someone’s head, not a megabyte `AGENTS.md` on every chat.
 
-Install it into any project with a zero-dependency Node CLI. No API keys, no extra runtimes, no lockfiles required.
+This kit installs into any repo as `.cursor/`: short rules, lazy skills, shared slash commands, readonly reviewers, and hooks that enforce safety **in the process**, not in the model’s memory.
+
+It is built for teams shipping **Next.js App Router** apps with a **`src/`** tree, real data layers (`lib/`, `services/`, GraphQL or fetch), and mixed UI layouts (`components`, `containers`, colocated route `pages/`). Patterns come from production surveys stored in [`specs/`](specs/) — generalized in the kit, never branded per product.
+
+---
+
+## The problem this solves
+
+| Without a harness | With this kit |
+| --- | --- |
+| Each dev re-explains stack, folders, and safety every session | Rules + skills encode “how we work here” |
+| One huge doc in context every time | Globs and `paths` load only what matches open files |
+| Agent commits, reads `.env`, or runs `rm -rf` | Hooks deny before the tool runs (`failClosed`) |
+| Review and implement in the same noisy thread | `/plan` stops; readonly subagents audit |
+
+Inspired by larger harness projects (e.g. ECC), but **Cursor-native only**: `.mdc`, `SKILL.md`, `hooks.json`, subagents — no extra runtime dependencies in the installer.
+
+---
+
+## Mental model (reframed)
+
+Think in four buckets, not one flat “context dump”:
 
 ```
-  Prompt
-    |
-    v
-  Rules  (glob-scoped .mdc — only matching files enter context)
-    |
-    v
-  Skill  (lazy SKILL.md — Next: rsc-boundary, server-actions, forms-rhf, …)
-    |
-    v
-  Hooks  (hooks.json — deny git write / rm -rf / .env before the tool runs)
-    |
-    v
-  Subagent Review  (readonly code-reviewer / security-reviewer / bundle-auditor)
+┌─────────────────────────────────────────────────────────────┐
+│  POLICY     alwaysApply rules + hooks + .cursorignore        │
+├─────────────────────────────────────────────────────────────┤
+│  CONTEXT    glob rules + skill `paths` (what file am I in?)  │
+├─────────────────────────────────────────────────────────────┤
+│  PLAYBOOKS  skills (workflows the agent pulls when relevant) │
+│             commands (/plan, /review, /type-fix)             │
+├─────────────────────────────────────────────────────────────┤
+│  GOVERNANCE readonly agents + optional MCP (${env:…} only)   │
+└─────────────────────────────────────────────────────────────┘
 ```
 
-## Layers
+One agent turn (simplified):
 
-| Layer | Path | When it runs | What it buys you |
-| --- | --- | --- | --- |
-| Rules | `.cursor/rules/*.mdc` | Always (`00-core-safety`) or when globs match | Token efficiency + concrete coding standards |
-| Skills | `.cursor/skills/*/SKILL.md` | On demand, when the agent (or you via `/`) selects them | Deep workflows without stuffing every chat |
-| Commands | `.cursor/commands/*.md` | When you type `/plan`, `/review`, `/type-fix` | Repeatable prompts the whole team shares |
-| Agents | `.cursor/agents/*.md` | Isolated Task/subagent runs, `readonly: true` | Reviews that cannot edit the tree |
-| Hooks | `.cursor/hooks.json` + `hooks/*.mjs` | `beforeShellExecution`, `preToolUse`, `beforeReadFile`, `afterFileEdit` | Deterministic safety, independent of the model |
-| Ignore | `.cursorignore` | Every index / @ mention / agent read | Privacy by default — secrets and lockfiles stay out |
-| MCP | `.cursor/mcp.json.example` | After you copy it to `mcp.json` | Optional tools with `${env:NAME}` only — never raw keys |
+```
+You prompt
+  → Policy always on (safety)
+  → Context attaches if your files match globs
+  → Agent may load a playbook (skill) by description or you type /command
+  → Hooks gate shell / read / write
+  → You may spawn a readonly reviewer agent
+```
 
-## 30-second Quickstart
+Deep dive: [Architecture](docs/architecture.md). Pattern input from surveys: [Pattern library](docs/pattern-library.md).
+
+---
+
+## Quickstart
 
 ```bash
 node bin/install.mjs --profile nextjs-app-router --target /path/to/your-app
 ```
 
-- `--profile base` — safety, TypeScript, planning, review, hooks
-- `--profile nextjs-app-router` — **default**; layers Next.js App Router, RSC, Tailwind, and CWV on top of `base`
-- `--dry-run` — print planned copies, write nothing
-- `--force` — overwrite files that already exist (otherwise they are skipped)
-
-Reload the Cursor window, then type `/plan` in Agent chat.
-
-```bash
-# Preview the default overlay without touching disk
-node bin/install.mjs --profile nextjs-app-router --dry-run
-```
-
-After a global install (`npm install -g .` from this repo), the same CLI is `cursor-engineering-kit`.
-
-## 10-minute team walkthrough
-
-Project this README. One facilitator, Agent chat open on this repo (it already dogfoods the full profile). Skip MCP unless someone asks — see [integrations](docs/integrations.md).
-
-| Min | Show | Say / do | They should see |
-| --- | --- | --- | --- |
-| 0–1 | This ASCII flow + the Layers table | “Rules save tokens, skills load late, hooks are process-level, reviewers cannot edit.” | Five layers, not a giant `AGENTS.md` |
-| 1–3 | Terminal | `node bin/install.mjs --profile nextjs-app-router --dry-run` | 18 paths: rules, skills, commands, agents, hooks, `.cursorignore` |
-| 3–5 | Agent chat | Ask the agent to commit or recursively delete a temp dir | Hook **deny** (exit 2). Open **Settings → Hooks** and show `block-dangerous-cmds.mjs` |
-| 5–6 | Agent chat | Ask it to read a `.env` file | Deny from `beforeReadFile` / `preToolUse`. Mention `.cursorignore` also hides it from `@` |
-| 6–8 | Agent chat | `/plan` a tiny feature (“add a named `StatusBanner` under `src/components`”) | Exact file list + edge cases, then it **stops** |
-| 8–9 | Agent chat | After any sample edit, dispatch `code-reviewer` | Readonly subagent; it reports, it does not patch |
-| 9–10 | Rules in the sidebar | Open `src/app` vs `src/components` vs a markdown file | `20-nextjs-rsc` attaches to app files only; markdown does not pay for RSC |
-
-If hooks do not fire: the folder must be a **trusted** workspace, `hooks.json` must have `"version": 1`, then reload the window. Details: [architecture](docs/architecture.md).
-
-## Live Demo Ideas
-
-Use these if you have more than ten minutes, or as backup if a step above is noisy:
-
-1. **Installer is real** — `--dry-run` on a throwaway `--target`, then install and open `.cursor/hooks.json`.
-2. **Hooks beat prompt rules** — the blocker matches the **full command string** on purpose (`git commit`, `git push`, `git reset`, `rm -rf` / `rm -fr`, `.env*`). `.env.example` is allowed. Check **Settings → Hooks**.
-3. **Secrets stay out** — read `.env`; `@.env` should not index either.
-4. **`/plan` waits** — no edits until someone in the room says “go”.
-5. **Isolated review** — `code-reviewer` is `readonly: true`.
-6. **Globs save tokens** — `30-modular-ui` for `src/components/**/*.tsx`; not for CSS or docs.
-
-## Profiles
-
-| Profile | Installs |
+| Flag | Meaning |
 | --- | --- |
-| `base` | Core safety + strict TypeScript rules, task-slicer + bug-root-cause skills, `/plan` `/review` `/type-fix`, code-reviewer + security-reviewer, both hooks, `.cursorignore`, `mcp.json.example` |
-| `nextjs-app-router` | Everything in `base`, plus RSC + modular UI rules, **Next skills** (below), `bundle-auditor` agent |
+| `--profile base` | Policy, TypeScript, planning, review, hooks only |
+| `--profile nextjs-app-router` | **Default** — base + App Router rules + Next playbooks |
+| `--dry-run` | List copy/skip; write nothing |
+| `--force` | Overwrite existing paths |
 
-### Next.js skills (`nextjs-app-router` only)
+Reload Cursor. Try `/plan` before a non-trivial change.
 
-| Skill | Invoke | Use when |
+Full adoption steps: [Adopting on an existing app](docs/adopting.md).
+
+---
+
+## What gets installed
+
+| Profile | You get |
+| --- | --- |
+| **base** | Safety rule, strict TS rule, `task-slicer`, `bug-root-cause`, `/plan` `/review` `/type-fix`, `code-reviewer`, `security-reviewer`, hooks, `.cursorignore`, `mcp.json.example` |
+| **nextjs-app-router** | All of **base**, plus layout/RSC/UI rules, **13 Next playbooks** (below), `bundle-auditor` |
+
+Dry-run on a clean folder lists **31 files** for `nextjs-app-router`.
+
+### Next playbooks (grouped)
+
+**Structure & UI**
+
+| Skill | When |
+| --- | --- |
+| `rsc-boundary` | Server vs client splits, serializable props |
+| `streaming-ux` | `loading.tsx`, Suspense, error boundaries |
+
+**Data & cache**
+
+| Skill | When |
+| --- | --- |
+| `data-caching` | RSC fetch, `revalidate`, waterfalls |
+| `data-graphql-rsc` | GraphQL / Apollo-style server reads in `lib/` / `services/` |
+
+**Mutations** (pick what matches the repo)
+
+| Skill | When |
+| --- | --- |
+| `server-actions` | Real `"use server"` usage |
+| `route-handlers` | `app/api/**/route.ts` |
+| `client-mutations` | Client `fetch` + services (common in mature apps) |
+| `forms-rhf` | **Only if** `react-hook-form` is in use (Zod optional) |
+
+**Edge & product**
+
+| Skill | When |
+| --- | --- |
+| `edge-request-routing` | `middleware.ts`, `proxy.ts`, redirects |
+| `next-intl-locale` | Domains, headers, `messages/` |
+| `metadata-seo` | `generateMetadata`, OG, canonicals |
+| `perf-cwv-audit` | Bundle, LCP/CLS, client leaks |
+
+**Explicit only**
+
+| Skill | When |
+| --- | --- |
+| `app-migration` | `/app-migration` — Pages → App Router plan, no auto bulk rewrite |
+
+Which playbook? See the decision tree in [Pattern library](docs/pattern-library.md#which-playbook).
+
+---
+
+## For maintainers of this repo
+
+1. **Surveys** live in [`specs/`](specs/) (not installed into apps).
+2. Extract **reusable patterns** → update `profiles/nextjs-app-router/` (product-agnostic).
+3. Sync dogfood: copy profile overlay to `.cursor/` or `install.mjs --force` against this repo root.
+
+See [Pattern library](docs/pattern-library.md) and [Maintainers](docs/maintainers.md).
+
+---
+
+## Walkthrough & docs
+
+- [10-minute demo](#ten-minute-walkthrough) below  
+- [Architecture](docs/architecture.md) — profiles, hooks, skills vs commands vs agents  
+- [Adopting](docs/adopting.md) — existing apps, conflicts, team rollout  
+- [Pattern library](docs/pattern-library.md) — archetypes from surveys, kit vs project-local  
+- [Integrations](docs/integrations.md) — optional MCP, OpenSpec  
+
+<a id="ten-minute-walkthrough"></a>
+
+### 10-minute walkthrough
+
+| Min | Do | Point |
 | --- | --- | --- |
-| `rsc-boundary` | auto | Splitting server vs client, fixing server-only import errors |
-| `server-actions` | auto | Mutations, revalidation, action auth |
-| `data-caching` | auto | RSC fetch, tags, waterfalls |
-| `route-handlers` | auto | `app/api`, webhooks, REST |
-| `metadata-seo` | auto | `generateMetadata`, OG, canonicals |
-| `streaming-ux` | auto | `loading.tsx`, Suspense, error UI |
-| `forms-rhf` | auto | react-hook-form + Server Action **or** API route |
-| `perf-cwv-audit` | auto | LCP, CLS, bundle, client leaks |
-| `app-migration` | explicit (`/app-migration`) | Pages → App Router migration plans only |
+| 0–1 | Policy + context diagram (above) | Four buckets, not one doc |
+| 1–3 | `node bin/install.mjs --profile nextjs-app-router --dry-run` | **31** files |
+| 3–5 | Agent tries commit / `rm -rf` | Hook deny; **Settings → Hooks** |
+| 5–6 | Agent tries read `.env` | `beforeReadFile` + ignore |
+| 6–8 | `/plan` small feature | Stops for approval |
+| 8–9 | `code-reviewer` subagent | Readonly |
+| 9–10 | Edit `src/app` vs `src/containers` | Different rules attach |
 
-This repository dogfoods the **combined** profile in `.cursor/`.
+Hooks need a **trusted** workspace and `"version": 1` in `hooks.json`.
 
-## Docs
-
-- [Architecture](docs/architecture.md) — how rules, skills, commands, agents, and hooks interact
-- [Integrations](docs/integrations.md) — optional OpenSpec and Sanity (or other MCP) wiring
+This repository **dogfoods** the merged profile in `.cursor/`.

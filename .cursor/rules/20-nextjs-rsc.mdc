@@ -1,6 +1,6 @@
 ---
 description: Next.js App Router — Server Components by default, explicit client boundaries
-globs: src/app/**/*.{ts,tsx}
+globs: src/app/**/*.{ts,tsx}, src/lib/**/*.{ts,tsx}, src/services/**/*.{ts,tsx}
 alwaysApply: false
 ---
 

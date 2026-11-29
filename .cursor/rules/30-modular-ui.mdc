@@ -1,14 +1,14 @@
 ---
 description: Modular React UI — named exports, small components, Tailwind composition
-globs: src/components/**/*.tsx
+globs: src/components/**/*.tsx, src/containers/**/*.tsx, src/app/**/pages/**/*.tsx, src/app/**/component/**/*.tsx, src/app/**/components/**/*.tsx
 alwaysApply: false
 ---
 
 # Modular UI
 
-Apply when editing `src/components/**/*.tsx`.
+Apply when editing shared or route-colocated React UI under the globs above.
 
-- Use **named exports**. One primary component per file; keep files focused and short.
+- Prefer **named exports** for new code. Match the folder’s existing default-export convention when changing legacy files.
 - Compose with Tailwind utility classes. Extract a wrapper only when the same cluster repeats.
 - Client components (`"use client"`) stay at the interactive leaf. Do not mark a whole folder client to share a hook.
 - Props are explicit interfaces. Do not pass leftover `...rest` objects of unknown shape.

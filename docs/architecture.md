@@ -1,70 +1,143 @@
 # Architecture
 
-cursor-engineering-kit is a **Cursor-native** harness: it uses only primitives Cursor already loads from `.cursor/` (rules, skills, commands, agents, hooks, ignore, MCP). Profiles are the source of truth; this repo’s `.cursor/` is the merged `base` + `nextjs-app-router` overlay so the kit dogfoods itself.
+cursor-engineering-kit is a **profile-based overlay installer** plus a **dogfood copy** in this repo’s `.cursor/`. Everything Cursor loads is plain files under `.cursor/` — no npm dependency for adopters, no plugin runtime.
+
+---
+
+## Design goals
+
+1. **Token budget** — Only policy is always-on. Framework guidance attaches when globs or skill `paths` match.
+2. **Deterministic safety** — Hooks duplicate the non-negotiable parts of `00-core-safety.mdc` so the agent cannot “talk past” them.
+3. **Honest Next.js defaults** — Production apps often use `services/` + client `fetch` + route handlers more than greenfield Server Actions + Zod. Skills reflect that spectrum; they do not mandate one stack.
+4. **Separation of duties** — Commands ritualize *when* to plan; skills ritualize *how*; readonly agents *audit* without editing.
+
+---
+
+## Four buckets
+
+| Bucket | Mechanism | Loads when |
+| --- | --- | --- |
+| **Policy** | `00-core-safety.mdc`, hooks, `.cursorignore` | Every turn / every gated tool |
+| **Context** | Glob rules `10–30`, `15`, skill `paths` | Matching files in scope |
+| **Playbooks** | `SKILL.md`, `/commands` | Agent relevance or you type `/` |
+| **Governance** | `agents/*.md`, optional MCP | Task dispatch; MCP after local copy |
+
+```mermaid
+flowchart TB
+  subgraph policy [Policy]
+    SAFETY[00-core-safety]
+    HOOKS[hooks.json]
+    IGNORE[cursorignore]
+  end
+  subgraph context [Context]
+    RULES[glob rules]
+    PATHS[skill paths]
+  end
+  subgraph playbooks [Playbooks]
+    SKILLS[skills]
+    CMDS[commands]
+  end
+  subgraph gov [Governance]
+    AGENTS[readonly agents]
+    MCP[mcp.json.example]
+  end
+  USER[Developer prompt] --> SAFETY
+  USER --> RULES
+  USER --> SKILLS
+  USER --> CMDS
+  TOOL[Tool use] --> HOOKS
+  USER --> AGENTS
+```
+
+---
+
+## Profiles = composition, not forks
 
 ```
-Prompt
-  -> Rules     glob-scoped .mdc (always-on safety is the exception)
-  -> Skill     lazy SKILL.md selected by description or /
-  -> Hooks     hooks.json scripts on stdin JSON (deny/allow)
-  -> Subagent  readonly .cursor/agents/*.md
+profiles/base/                 # every install
+        │
+        ▼ merge (later wins on same path)
+profiles/nextjs-app-router/    # optional overlay
+        │
+        ▼ install.mjs --target
+   your-app/.cursor/
 ```
 
-## Why this layering
+- **base** — TypeScript, planning, debugging, review agents, hooks, ignore, MCP template.
+- **nextjs-app-router** — App tree layout, RSC, modular UI (incl. `containers/` and route `pages/`), Next playbooks, `bundle-auditor`.
 
-| Concern | Primitive | Token / safety behavior |
+The installer walks layers in order and merges file paths. `--dry-run` prints `COPY` / `SKIP` / `OVERWRITE`.
+
+This repo’s `.cursor/` should match `base` + `nextjs-app-router` after a forced install from `profiles/`.
+
+---
+
+## Rules: context, not encyclopedia
+
+| Rule | Scope | Intent |
 | --- | --- | --- |
-| Always-on policy | `00-core-safety.mdc` (`alwaysApply: true`) | Small, concrete, duplicated in hooks so the model cannot talk past it |
-| Language / framework | glob rules (`10`, `20`, `30`) | Attached only when matching files are in play |
-| Deep workflow | skills | Description is indexed; body loads when the agent (or `/skill`) chooses it |
-| Repeatable prompt | commands | `/plan`, `/review`, `/type-fix` — no extra always-on tokens |
-| Isolated audit | agents | Separate Task with `readonly: true` |
-| Deterministic gate | hooks | Process-level deny, `failClosed: true` on the blocker |
-| Index privacy | `.cursorignore` | Secrets, lockfiles, and build artifacts never enter @ context |
-| Optional tools | `mcp.json.example` | Copy locally; values are `${env:NAME}` only |
+| `00-core-safety` | always | Secrets, git writes, destructive shell, no test spam, no type escapes |
+| `10-strict-typescript` | `src/**/*.{ts,tsx}` | Types at boundaries |
+| `15-app-tree-layout` | `src/app/**` | Colocated route UI, not legacy `pages/` router |
+| `20-nextjs-rsc` | `app`, `lib`, `services` ts/tsx | Server-first data and imports |
+| `30-modular-ui` | components, containers, route UI | Client leaves, Tailwind-friendly composition |
 
-Globs beat a single always-on `AGENTS.md` because a Tailwind component edit should not pay for RSC page rules, and a markdown doc should not pay for TypeScript interfaces.
+Rules stay under ~80 lines with one bad/good example. If a rule does not match your monorepo package paths, add **project-local** rules after install — do not inflate the shared kit.
 
-## Profiles and the installer
+---
 
-`bin/install.mjs` copies files from `profiles/<layer>/` into `--target`.
+## Skills: playbooks with scope
 
-- `base` — safety, TypeScript, task-slicer, bug-root-cause, commands, code-reviewer, security-reviewer, hooks, ignore, MCP example
-- `nextjs-app-router` (default) — copies `base`, then overlays RSC + UI rules, Next.js skills (`rsc-boundary`, `server-actions`, `data-caching`, `route-handlers`, `metadata-seo`, `streaming-ux`, `forms-rhf`, `perf-cwv-audit`, and explicit `app-migration`), and `bundle-auditor`
+Skills are indexed by **description** (and optional **`paths`**). Cursor loads the body when the task matches — unlike always-apply rules.
 
-Same relative path in the overlay replaces the base file. Existing target files are skipped unless `--force`. `--dry-run` prints `COPY` / `SKIP` / `OVERWRITE` and writes nothing.
-
-## Hook event map
-
-Project hooks run from the **project root**. Commands are `node .cursor/hooks/...` so they do not depend on the executable bit.
-
-| Event | Script | Role |
+| Class | Examples | Invocation |
 | --- | --- | --- |
-| `beforeShellExecution` | `block-dangerous-cmds.mjs` | Deny `git commit` / `push` / `reset`, `rm -rf`, `.env*` in the command string |
-| `preToolUse` | `block-dangerous-cmds.mjs` | Same policy on Shell / Read / Write payloads (`command`, `path`, `file_path`, `target_file`) |
-| `beforeReadFile` | `block-dangerous-cmds.mjs` | Deny reading `.env*` (`file_path`). `.env.example` is allowed |
-| `afterFileEdit` | `post-edit-check.mjs` | If `tsconfig.json` exists in cwd, run `npx tsc --noEmit` (fail-open, always exit 0) |
+| Workflow | `task-slicer`, `bug-root-cause` | Auto |
+| Next structure | `rsc-boundary`, `streaming-ux` | Auto + paths |
+| Next data | `data-caching`, `data-graphql-rsc` | Auto + paths |
+| Next mutations | `server-actions`, `route-handlers`, `client-mutations`, `forms-rhf` | Auto; pick the one that fits the repo |
+| Next edge/product | `edge-request-routing`, `next-intl-locale`, `metadata-seo` | Auto + paths |
+| Quality | `perf-cwv-audit` | Auto (readonly bias) |
+| Risky | `app-migration` | **`disable-model-invocation: true`** — explicit `/app-migration` only |
 
-`hooks.json` sets `"version": 1` (required for project hooks on Cursor 3.x). The blocker uses `failClosed: true` so a crash or invalid JSON cannot fail open.
+Cross-links inside skills replace copy-paste between playbooks (e.g. mutations → `client-mutations` vs `forms-rhf`).
 
-The blocker reads one JSON object on stdin, writes `{ "permission": "allow" \| "deny", ... }` on stdout, and uses **exit 2** on deny (Cursor’s permission-hook convention).
+---
 
-Matching is **strict on the full command / path string**, not a parsed argv. A shell line that merely *mentions* `git commit` or `.env.local` is denied. That is intentional for the team demo: prompt rules can be ignored; this cannot. `.env.example` and `mcp.json.example` are the allow-list exceptions.
+## Commands vs skills vs agents
 
-### What to open during a walkthrough
+| | Commands | Skills | Agents |
+| --- | --- | --- | --- |
+| **Trigger** | `/plan` etc. | Description + paths | Task tool by name |
+| **Shape** | Fixed prompt | Adaptable procedure | Persona + constraints |
+| **Side effects** | Agent follows text | Agent follows text | **readonly** reviewers |
+| **Examples** | Wait for approval on `/plan` | Slice a feature | `code-reviewer` reports only |
 
-- **Settings → Hooks** — project hooks loaded, `version: 1`, last deny reason
-- **Customize → Rules / Skills / Commands / Agents** — glob rules vs always-on `00-core-safety`
-- `.cursor/hooks.json` — `failClosed: true` on the blocker so a crash cannot fail open
+---
 
-If hooks do not run: trust the workspace, confirm `"version": 1` in `.cursor/hooks.json`, reload the window. Cloud agents pick up project hooks; user-level `~/.cursor/hooks.json` is not required.
+## Hooks: policy enforcement
 
-## Skills vs commands vs agents
+Project hooks run from the **app root**. Config requires `"version": 1` (Cursor 3.x).
 
-- **Skill** — a procedure the model should adapt (slice a feature, hunt a bug, audit CWV, wire RHF). Use `paths` to scope Next skills to `src/app` / `src/components`. Set `disable-model-invocation: true` for risky one-offs (`app-migration`). Keep `SKILL.md` short; link sibling skills by name instead of duplicating checklists.
-- **Command** — a fixed prompt you invoke with `/`. `/plan` must stop for approval. `/type-fix` must not use `any` or `@ts-ignore`.
-- **Agent** — a named subagent with a tighter tool surface. Reviewers here are `readonly: true` so an audit cannot “fix” the tree while reporting.
+| Event | Script | Notes |
+| --- | --- | --- |
+| `beforeShellExecution` | `block-dangerous-cmds.mjs` | `failClosed: true` |
+| `preToolUse` | same | Shell / Read / Write payloads |
+| `beforeReadFile` | same | `.env*` deny; `.env.example` allow |
+| `afterFileEdit` | `post-edit-check.mjs` | `tsc --noEmit` if `tsconfig.json` exists; exit 0 always |
 
-## Dogfood
+The blocker matches the **full command or path string** (strict). That is deliberate: demonstration and safety over argv nuance.
 
-After clone, this repository already contains the merged `.cursor/` tree. Re-running the installer against `.` with `--force` refreshes it from `profiles/`.
+---
+
+## Maintainer loop (specs → kit)
+
+Internal surveys in [`specs/`](../specs/) describe real repos. Maintainers **generalize** patterns into `profiles/` — never ship customer names in rules/skills.
+
+```
+specs/*.md  →  extract pattern  →  profile change  →  dry-run  →  dogfood .cursor/
+                                      ↓
+                         adopters: optional project-local .mdc overlay
+```
+
+See [Pattern library](pattern-library.md) and [Maintainers](maintainers.md).

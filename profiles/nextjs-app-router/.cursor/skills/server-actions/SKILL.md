@@ -10,6 +10,8 @@ paths:
 
 Mutations run on the server. Treat every action like a public POST endpoint.
 
+Many repos use **few or no** Server Actions; mutations live in `src/services/**` or **client-mutations** + route handlers instead. Use this skill only when adding or changing `"use server"` code.
+
 ## Checklist
 
 1. Mark with `'use server'` at the top of the file or inline on the function (one pattern per file — stay consistent with the repo).
